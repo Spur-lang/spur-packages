@@ -1,0 +1,7 @@
+package spur_csv "0.1.0"
+  namespace "spur.csv"
+  description "RFC 4180 CSV parser and writer in pure Spur"
+  license "MIT"
+  sources ["src/csv.spur"]
+  effects [alloc]
+end

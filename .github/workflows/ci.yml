@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  sqlite-ffi-rust:
+    name: spur-sqlite Rust FFI (clippy + test + staticlib)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/spur-sqlite/ffi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/spur-sqlite/ffi
+      - name: Clippy (pedantic -D warnings)
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Cargo test
+        run: cargo test --locked
+      - name: Build staticlib archive
+        run: |
+          archive="$(bash build_archive.sh)"
+          test -f "$archive"
+          if nm -u "$archive" | grep -E 'spur_runtime_|sal_rt_|spur_std_'; then
+            echo "error: libspur_sqlite_ffi.a must not reference Spur runtime or stdlib_ffi symbols" >&2
+            exit 1
+          fi
+
+  spur-packages:
+    name: Spur package checks (spur-csv + spur-sqlite)
+    runs-on: ubuntu-latest
+    needs: sqlite-ffi-rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Spur sources if spur toolchain is installed
+        run: |
+          if ! command -v spur3 >/dev/null 2>&1; then
+            echo "spur3 not preinstalled on runner; skipping native Spur test step until release artifact download is configured."
+            exit 0
+          fi
+          spur3 fmt --check packages/spur-csv/src/*.spur packages/spur-sqlite/src/*.spur examples/csv_to_sqlite/src/*.spur
+          spur3 test --native packages/spur-csv/src/*.spur
+          archive="$(bash packages/spur-sqlite/ffi/build_archive.sh)"
+          spur3 check packages/spur-sqlite/src/*.spur
+          spur3 build --link "$archive" --entry spur::sqlite::runAllSqliteTests -o /tmp/spur_sqlite_tests packages/spur-sqlite/src/*.spur
+          /tmp/spur_sqlite_tests

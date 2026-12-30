@@ -1,0 +1,24 @@
+# Rust / Cargo build outputs
+**/target/
+**/*.a
+**/*.o
+**/*.rlib
+**/*.so
+**/*.dylib
+**/*.dll
+
+# Spur compiler caches and build outputs
+.spur-cache/
+*.ll
+*.bc
+*.wasm
+
+# SQLite temporary files
+*.db
+*.db-wal
+*.db-shm
+
+# OS / editor noise
+.DS_Store
+*.swp
+*~

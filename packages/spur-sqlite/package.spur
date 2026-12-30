@@ -1,0 +1,18 @@
+package spur_sqlite "0.1.0"
+  namespace "spur.sqlite"
+  description "Bundled SQLite bindings with linear Connection and Transaction types"
+  license "MIT"
+  sources [
+    "src/types.spur",
+    "src/ffi.spur",
+    "src/conn.spur",
+    "src/tx.spur",
+  ]
+  effects [alloc, fs, ffi]
+  native_lib "spur_sqlite_ffi"
+    namespace "spur.sqlite"
+    archive "ffi/target/release/libspur_sqlite_ffi.a"
+    build "ffi/build_archive.sh"
+  end
+  unsafe allow ["spur.sqlite"]
+end

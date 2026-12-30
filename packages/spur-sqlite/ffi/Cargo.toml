@@ -1,0 +1,21 @@
+[package]
+name = "spur-sqlite-ffi"
+description = "Standalone bundled SQLite C-ABI static library for the spur.sqlite Spur package"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+name = "spur_sqlite_ffi"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[lints.clippy]
+pedantic = "warn"

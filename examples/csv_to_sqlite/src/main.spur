@@ -1,0 +1,77 @@
+namespace examples.csv_to_sqlite
+  private function expectConn(take r: Result<spur::sqlite::Connection, spur::sqlite::SqlError>) returns spur::sqlite::Connection
+  do
+    match r
+      case Ok(c)
+        return c
+      case Err(_)
+        assert(false)
+        return spur::sqlite::Connection(handle: 0)
+    end
+  end
+
+  private function expectTx(take r: Result<spur::sqlite::Transaction, spur::sqlite::SqlError>) returns spur::sqlite::Transaction
+  do
+    match r
+      case Ok(t)
+        return t
+      case Err(_)
+        assert(false)
+        return spur::sqlite::Transaction(handle: 0)
+    end
+  end
+
+  function main() returns Int effects [alloc, ffi]
+  do
+    let csvText = "name,role,note\r\n\"Ada, Lovelace\",architect,\"wrote \"\"notes\"\"\nfor engine\"\r\nGrace,compiler,cobol\r\n"
+    let doc = match spur::csv::csvParseDocument(csvText, spur::csv::csvDefaultOptions())
+      case Ok(parsed)
+        parsed
+      case Err(_)
+        assert(false)
+        spur::csv::CsvDocument(headers: listNew(), rows: listNew())
+    end
+    assertEq(listLength(doc.rows), 2)
+    let before = spur::sqlite::openCount()
+    let opened = spur::sqlite::openMemory()
+    var conn = expectConn(take opened)
+    assertEq(spur::sqlite::execSimple(edit conn, "CREATE TABLE team (name TEXT, role TEXT, note TEXT)"), Ok(0))
+    let begun = spur::sqlite::begin(edit conn)
+    var tx = expectTx(take begun)
+    for rowIndex in 0..listLength(doc.rows)
+      let name = unwrapOr(spur::csv::csvRowField(doc, rowIndex, "name"), "")
+      let role = unwrapOr(spur::csv::csvRowField(doc, rowIndex, "role"), "")
+      let note = unwrapOr(spur::csv::csvRowField(doc, rowIndex, "note"), "")
+      var params: List<spur::sqlite::SqlValue> = listNew()
+      listPush(edit params, spur::sqlite::SqlValue::Text(value: name))
+      listPush(edit params, spur::sqlite::SqlValue::Text(value: role))
+      listPush(edit params, spur::sqlite::SqlValue::Text(value: note))
+      assertEq(spur::sqlite::txExec(edit tx, "INSERT INTO team VALUES (?1, ?2, ?3)", params), Ok(1))
+    end
+    assertEq(spur::sqlite::commit(take tx), Ok())
+    let noParams: List<spur::sqlite::SqlValue> = listNew()
+    let queried = match spur::sqlite::query(edit conn, "SELECT name, note FROM team ORDER BY rowid", noParams)
+      case Ok(tbl)
+        tbl
+      case Err(_)
+        assert(false)
+        spur::sqlite::SqlTable(columns: listNew(), rows: listNew())
+    end
+    assertEq(spur::sqlite::rowCount(queried), 2)
+    match spur::sqlite::cellAt(queried, 0, 0)
+      case Ok(v)
+        assertEq(spur::sqlite::asText(v), Ok("Ada, Lovelace"))
+      case Err(_)
+        assert(false)
+    end
+    match spur::sqlite::cellAt(queried, 0, 1)
+      case Ok(v)
+        assertEq(spur::sqlite::asText(v), Ok("wrote \"notes\"\nfor engine"))
+      case Err(_)
+        assert(false)
+    end
+    assertEq(spur::sqlite::close(take conn), Ok())
+    assertEq(spur::sqlite::openCount(), before)
+    return 0
+  end
+end

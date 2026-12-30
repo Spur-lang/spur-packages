@@ -1,0 +1,12 @@
+package csv_to_sqlite "0.1.0"
+  namespace "examples.csv_to_sqlite"
+  description "End-to-end vertical slice combining pure-Spur spur.csv with native-FFI spur.sqlite"
+  license "MIT"
+  sources ["src/main.spur"]
+  effects [alloc, fs, ffi]
+  dependencies
+    spur_csv "0.1.0" path "../../packages/spur-csv"
+    spur_sqlite "0.1.0" path "../../packages/spur-sqlite"
+  end
+  unsafe allow ["spur.sqlite"]
+end
