@@ -1,0 +1,13 @@
+package spur_toml "0.1.0"
+  namespace "spur.toml"
+  description "TOML 1.0 parser, document model, and serializer in pure Spur"
+  license "MIT"
+  sources [
+    "src/mod.spur",
+    "src/numbers.spur",
+    "src/strings.spur",
+    "src/parser.spur",
+    "src/writer.spur",
+  ]
+  effects [alloc]
+end

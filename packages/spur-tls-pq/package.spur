@@ -1,0 +1,13 @@
+package spur_tls_pq "0.1.0"
+  namespace "spur.tls_pq"
+  description "Post-quantum TLS 1.3 framing, HKDF key schedule, X25519MLKEM768 handshake, and PQ peer-chain verification in pure Spur"
+  license "MIT"
+  sources [
+    "src/sha256.spur",
+    "src/record.spur",
+    "src/key_schedule.spur",
+    "src/handshake.spur",
+    "src/peer_chain.spur",
+  ]
+  effects [alloc]
+end

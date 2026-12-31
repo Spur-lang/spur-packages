@@ -1,0 +1,15 @@
+package spur_compress "0.1.0"
+  namespace "spur.compress"
+  description "CRC32, DEFLATE, gzip, zlib, and LZ4 compression in pure Spur"
+  license "MIT"
+  sources [
+    "src/crc32.spur",
+    "src/deflate_tables.spur",
+    "src/deflate.spur",
+    "src/deflate_decode.spur",
+    "src/gzip.spur",
+    "src/zlib.spur",
+    "src/lz4.spur",
+  ]
+  effects [alloc]
+end

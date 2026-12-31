@@ -1,0 +1,13 @@
+package spur_archive "0.1.0"
+  namespace "spur.archive"
+  description "POSIX tar, tar.gz, and ZIP archive readers and writers in pure Spur"
+  license "MIT"
+  sources [
+    "src/tar.spur",
+    "src/zip.spur",
+  ]
+  effects [alloc]
+  dependencies
+    spur_compress "0.1.0" path "../spur-compress"
+  end
+end

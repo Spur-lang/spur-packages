@@ -1,0 +1,10 @@
+package spur_dns "0.1.0"
+  namespace "spur.dns"
+  description "DNS wire-format query and response packet codec with pointer decompression in pure Spur"
+  license "MIT"
+  sources [
+    "src/dns.spur",
+    "src/dns_records.spur",
+  ]
+  effects [alloc]
+end

@@ -34,7 +34,7 @@ jobs:
           fi
 
   spur-packages:
-    name: Spur package checks (spur-csv + spur-sqlite)
+    name: Spur package checks (all 10 official packages)
     runs-on: ubuntu-latest
     needs: sqlite-ffi-rust
     steps:
@@ -45,8 +45,22 @@ jobs:
             echo "spur3 not preinstalled on runner; skipping native Spur test step until release artifact download is configured."
             exit 0
           fi
-          spur3 fmt --check packages/spur-csv/src/*.spur packages/spur-sqlite/src/*.spur examples/csv_to_sqlite/src/*.spur
-          spur3 test --native packages/spur-csv/src/*.spur
+          spur3 fmt --check packages/spur-*/src/*.spur examples/csv_to_sqlite/src/*.spur
+          for pkg in spur-csv spur-toml spur-compress spur-http2 spur-ws spur-dns spur-tls-pq spur-audio; do
+            spur3 check "packages/$pkg/src"/*.spur
+            spur3 test --native "packages/$pkg/src"/*.spur
+          done
+          compress_lib=(
+            packages/spur-compress/src/crc32.spur
+            packages/spur-compress/src/deflate_tables.spur
+            packages/spur-compress/src/deflate.spur
+            packages/spur-compress/src/deflate_decode.spur
+            packages/spur-compress/src/gzip.spur
+            packages/spur-compress/src/zlib.spur
+            packages/spur-compress/src/lz4.spur
+          )
+          spur3 check "${compress_lib[@]}" packages/spur-archive/src/*.spur
+          spur3 test --native "${compress_lib[@]}" packages/spur-archive/src/*.spur
           archive="$(bash packages/spur-sqlite/ffi/build_archive.sh)"
           spur3 check packages/spur-sqlite/src/*.spur
           spur3 build --link "$archive" --entry spur::sqlite::runAllSqliteTests -o /tmp/spur_sqlite_tests packages/spur-sqlite/src/*.spur

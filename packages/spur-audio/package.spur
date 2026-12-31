@@ -1,0 +1,14 @@
+package spur_audio "0.1.0"
+  namespace "spur.audio"
+  description "Audio oscillators, ADSR envelopes, WAV I/O, and dynamic OS audio playback (CoreAudio, ALSA, WinMM)"
+  license "MIT"
+  sources [
+    "src/osc.spur",
+    "src/env.spur",
+    "src/wav.spur",
+    "src/output.spur",
+    "src/output_native.spur",
+  ]
+  effects [alloc, ffi, hw, io]
+  unsafe allow ["spur.audio.output"]
+end

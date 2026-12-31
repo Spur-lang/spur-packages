@@ -1,0 +1,308 @@
+namespace spur.toml
+  private function hexDigitByte(nibble: Int) returns UInt8
+  do
+    if nibble < 10
+      return (48 + nibble) as UInt8
+    end
+    return (65 + nibble - 10) as UInt8
+  end
+
+  private function pushStringBytes(edit buffer: Bytes, text: String) effects [alloc]
+  do
+    for index in 0..stringLength(text)
+      bytesPush(edit buffer, stringByteAt(text, index) as UInt8)
+    end
+  end
+
+  private function isFloat64Nan(value: Float64) returns Bool
+  do
+    let bits = float64ToBits(value)
+    let exponentBits = bits >> 52 & 2047
+    let fractionBits = bits & 4503599627370495
+    return exponentBits == 2047 and fractionBits != 0
+  end
+
+  function tomlFormatFloat64(value: Float64) returns String effects [alloc]
+  do
+    let bits = float64ToBits(value)
+    let negative = bits & 9223372036854775808 != 0
+    let exponentBits = bits >> 52 & 2047
+    let fractionBits = bits & 4503599627370495
+    if exponentBits == 2047
+      if fractionBits != 0
+        return "nan"
+      end
+      if negative
+        return "-inf"
+      end
+      return "inf"
+    end
+    return $"{value}"
+  end
+
+  private function isConsistentFloatText(rawText: String, value: Float64) returns Bool effects [alloc]
+  do
+    let total = stringLength(rawText)
+    if total == 0
+      return false
+    end
+    for index in 0..total
+      let byte = stringByteAt(rawText, index)
+      if byte <= 32 or byte == 35 or byte == 127
+        return false
+      end
+    end
+    match tomlParse("value = " + rawText + "\n")
+      case Ok(parsed)
+        let rootId = tomlRoot(parsed)
+        if listLength(tomlNodeKeys(parsed, rootId)) != 1
+          return false
+        end
+        match tomlGetFloat64(parsed, rootId, "value")
+          case Some(parsedFloat)
+            if isFloat64Nan(value)
+              return isFloat64Nan(parsedFloat)
+            end
+            if isFloat64Nan(parsedFloat)
+              return false
+            end
+            return float64ToBits(parsedFloat) == float64ToBits(value)
+          case None
+            return false
+        end
+      case Err(_)
+        return false
+    end
+  end
+
+  private function canEmitBareKey(key: String) returns Bool
+  do
+    let total = stringLength(key)
+    if total == 0
+      return false
+    end
+    for index in 0..total
+      if not isBareKeyByte(stringByteAt(key, index))
+        return false
+      end
+    end
+    return true
+  end
+
+  private function writeEscapedString(edit buffer: Bytes, text: String) effects [alloc]
+  do
+    bytesPush(edit buffer, 34)
+    for index in 0..stringLength(text)
+      let byte = stringByteAt(text, index)
+      if byte == 34
+        bytesPush(edit buffer, 92)
+        bytesPush(edit buffer, 34)
+      else if byte == 92
+        bytesPush(edit buffer, 92)
+        bytesPush(edit buffer, 92)
+      else if byte == 8
+        bytesPush(edit buffer, 92)
+        bytesPush(edit buffer, 98)
+      else if byte == 9
+        bytesPush(edit buffer, 92)
+        bytesPush(edit buffer, 116)
+      else if byte == 10
+        bytesPush(edit buffer, 92)
+        bytesPush(edit buffer, 110)
+      else if byte == 12
+        bytesPush(edit buffer, 92)
+        bytesPush(edit buffer, 102)
+      else if byte == 13
+        bytesPush(edit buffer, 92)
+        bytesPush(edit buffer, 114)
+      else if byte < 32 or byte == 127
+        pushStringBytes(edit buffer, "\\u00")
+        bytesPush(edit buffer, hexDigitByte(byte / 16))
+        bytesPush(edit buffer, hexDigitByte(byte % 16))
+      else
+        bytesPush(edit buffer, byte as UInt8)
+      end
+    end
+    bytesPush(edit buffer, 34)
+  end
+
+  private function writeKeySegment(edit buffer: Bytes, key: String) effects [alloc]
+  do
+    if canEmitBareKey(key)
+      pushStringBytes(edit buffer, key)
+    else
+      writeEscapedString(edit buffer, key)
+    end
+  end
+
+  private function formatQualifiedKey(prefix: String, key: String) returns String effects [alloc]
+  do
+    var buffer = bytesNew()
+    if stringLength(prefix) > 0
+      pushStringBytes(edit buffer, prefix)
+      bytesPush(edit buffer, 46)
+    end
+    writeKeySegment(edit buffer, key)
+    let text = bytesToString(buffer)
+    let _ = bytesDrop(take buffer)
+    return text
+  end
+
+  private function writeInt64(edit buffer: Bytes, value: Int64) effects [alloc]
+  do
+    if value == 0
+      bytesPush(edit buffer, 48)
+      return
+    end
+    var magnitude: UInt64 = 0
+    if value < 0
+      bytesPush(edit buffer, 45)
+      if value == -9223372036854775807 - 1
+        magnitude = 9223372036854775808
+      else
+        magnitude = (-value) as UInt64
+      end
+    else
+      magnitude = value as UInt64
+    end
+    var digits: Array<UInt8, 20> = [0; 20]
+    var count = 0
+    while magnitude > 0
+      arraySet(edit digits, count, (magnitude % 10) as UInt8)
+      magnitude = magnitude / 10
+      count = count + 1
+    end
+    while count > 0
+      count = count - 1
+      bytesPush(edit buffer, arrayGet(digits, count) + 48)
+    end
+  end
+
+  private function writeInlineValue(edit buffer: Bytes, document: TomlDocument, nodeId: Int) effects [alloc]
+  do
+    let node = listGet(document.nodes, nodeId)
+    match node.kind
+      case TomlString
+        writeEscapedString(edit buffer, node.textValue)
+      case TomlInteger
+        writeInt64(edit buffer, node.integerValue)
+      case TomlFloat
+        if isConsistentFloatText(node.floatText, node.floatValue)
+          pushStringBytes(edit buffer, node.floatText)
+        else
+          pushStringBytes(edit buffer, tomlFormatFloat64(node.floatValue))
+        end
+      case TomlBool
+        pushStringBytes(edit buffer, if node.boolValue
+          "true"
+        else
+          "false"
+        end)
+      case TomlArray
+        bytesPush(edit buffer, 91)
+        for index in 0..listLength(node.items)
+          if index > 0
+            pushStringBytes(edit buffer, ", ")
+          end
+          writeInlineValue(edit buffer, document, listGet(node.items, index))
+        end
+        bytesPush(edit buffer, 93)
+      case TomlTable
+        pushStringBytes(edit buffer, "{ ")
+        for index in 0..listLength(node.entries)
+          if index > 0
+            pushStringBytes(edit buffer, ", ")
+          end
+          let entry = listGet(node.entries, index)
+          writeKeySegment(edit buffer, entry.key)
+          pushStringBytes(edit buffer, " = ")
+          writeInlineValue(edit buffer, document, entry.valueId)
+        end
+        pushStringBytes(edit buffer, " }")
+    end
+  end
+
+  private function isSectionEntry(document: TomlDocument, valueId: Int) returns Bool
+  do
+    let node = listGet(document.nodes, valueId)
+    if node.kind == TomlTable
+      return not node.isInline
+    end
+    return node.kind == TomlArray and node.isArrayTable
+  end
+
+  private function hasDirectScalars(document: TomlDocument, tableNode: TomlNode) returns Bool
+  do
+    for index in 0..listLength(tableNode.entries)
+      if not isSectionEntry(document, listGet(tableNode.entries, index).valueId)
+        return true
+      end
+    end
+    return false
+  end
+
+  private function writeTableBody(edit buffer: Bytes, document: TomlDocument, tableId: Int) effects [alloc]
+  do
+    let tableNode = listGet(document.nodes, tableId)
+    for index in 0..listLength(tableNode.entries)
+      let entry = listGet(tableNode.entries, index)
+      if not isSectionEntry(document, entry.valueId)
+        writeKeySegment(edit buffer, entry.key)
+        pushStringBytes(edit buffer, " = ")
+        writeInlineValue(edit buffer, document, entry.valueId)
+        bytesPush(edit buffer, 10)
+      end
+    end
+  end
+
+  private record SectionTarget
+    tableId: Int
+    prefix: String
+  end
+
+  private function writeTableSections(edit buffer: Bytes, document: TomlDocument, target: SectionTarget) effects [alloc]
+  do
+    let tableNode = listGet(document.nodes, target.tableId)
+    for index in 0..listLength(tableNode.entries)
+      let entry = listGet(tableNode.entries, index)
+      let child = listGet(document.nodes, entry.valueId)
+      if isSectionEntry(document, entry.valueId)
+        let fullHeader = formatQualifiedKey(target.prefix, entry.key)
+        if child.kind == TomlTable
+          if child.explicitTable or hasDirectScalars(document, child) or listLength(child.entries) == 0
+            if bytesLength(buffer) > 0
+              bytesPush(edit buffer, 10)
+            end
+            bytesPush(edit buffer, 91)
+            pushStringBytes(edit buffer, fullHeader)
+            pushStringBytes(edit buffer, "]\n")
+            writeTableBody(edit buffer, document, entry.valueId)
+          end
+          writeTableSections(edit buffer, document, SectionTarget(tableId: entry.valueId, prefix: fullHeader))
+        else
+          for itemIndex in 0..listLength(child.items)
+            let elementId = listGet(child.items, itemIndex)
+            if bytesLength(buffer) > 0
+              bytesPush(edit buffer, 10)
+            end
+            pushStringBytes(edit buffer, "[[")
+            pushStringBytes(edit buffer, fullHeader)
+            pushStringBytes(edit buffer, "]]\n")
+            writeTableBody(edit buffer, document, elementId)
+            writeTableSections(edit buffer, document, SectionTarget(tableId: elementId, prefix: fullHeader))
+          end
+        end
+      end
+    end
+  end
+
+  function tomlToString(document: TomlDocument) returns String effects [alloc]
+  do
+    var buffer = bytesNew()
+    writeTableBody(edit buffer, document, document.rootId)
+    writeTableSections(edit buffer, document, SectionTarget(tableId: document.rootId, prefix: ""))
+    let text = bytesToString(buffer)
+    let _ = bytesDrop(take buffer)
+    return text
+  end
+end

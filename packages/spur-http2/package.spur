@@ -1,0 +1,12 @@
+package spur_http2 "0.1.0"
+  namespace "spur.http2"
+  description "HTTP/2 framing, HPACK header compression, and stream state machine in pure Spur"
+  license "MIT"
+  sources [
+    "src/frame.spur",
+    "src/hpack_table.spur",
+    "src/hpack.spur",
+    "src/stream.spur",
+  ]
+  effects [alloc]
+end

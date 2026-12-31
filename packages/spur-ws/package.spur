@@ -1,0 +1,10 @@
+package spur_ws "0.1.0"
+  namespace "spur.ws"
+  description "RFC 6455 WebSocket handshake, framing, masking, and fragmentation in pure Spur"
+  license "MIT"
+  sources [
+    "src/frame.spur",
+    "src/handshake.spur",
+  ]
+  effects [alloc]
+end
