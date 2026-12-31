@@ -264,7 +264,7 @@ fn constraints_last_error_and_invalid_inputs() {
 
     let mut err_buf = 0_i64;
     assert_eq!(spur_sqlite_last_error(conn, Some(&mut err_buf)), ERR_OK);
-    assert!(!decode_buf_string(err_buf).is_empty());
+    assert_ne!(decode_buf_string(err_buf), "");
 
     // Null pointer with non-zero length and negative length rejected
     let p = spur_sqlite_params_new();
