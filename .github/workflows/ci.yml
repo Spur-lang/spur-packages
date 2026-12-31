@@ -5,15 +5,28 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  RUST_VERSION: "1.96.0"
+  SPUR3_SEED_URL: "https://github.com/Spur-lang/spur/releases/download/seed-v1/spur3-linux-x86_64"
+  SPUR3_SEED_SHA256: "a93ca55653fea1888c8ee476885a55d8be802b7457ac38ba2f1af4e63bec444b"
+
 jobs:
   sqlite-ffi-rust:
     name: spur-sqlite Rust FFI (clippy + test + staticlib)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: packages/spur-sqlite/ffi
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -32,36 +45,110 @@ jobs:
             echo "error: libspur_sqlite_ffi.a must not reference Spur runtime or stdlib_ffi symbols" >&2
             exit 1
           fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spur-sqlite-ffi-linux-x86_64
+          path: packages/spur-sqlite/ffi/target/release/libspur_sqlite_ffi.a
+          retention-days: 1
+          if-no-files-found: error
 
   spur-packages:
-    name: Spur package checks (all 10 official packages)
+    name: Spur package checks and native tests (all 10 official packages)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: sqlite-ffi-rust
     steps:
-      - uses: actions/checkout@v4
-      - name: Verify Spur sources if spur toolchain is installed
+      - uses: actions/checkout@v5
+      - name: Install native linker toolchain
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld
+      - name: Cache spur3 seed binary
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/spur-seed
+          key: spur3-seed-${{ runner.os }}-${{ runner.arch }}-${{ env.SPUR3_SEED_SHA256 }}
+      - name: Fetch verified spur3 and Spur stdlib/runtime
+        id: toolchain
         run: |
-          if ! command -v spur3 >/dev/null 2>&1; then
-            echo "spur3 not preinstalled on runner; skipping native Spur test step until release artifact download is configured."
-            exit 0
+          set -euo pipefail
+          SEED="${{ runner.temp }}/spur-seed/spur3"
+          mkdir -p "$(dirname "$SEED")"
+          if ! echo "${SPUR3_SEED_SHA256}  ${SEED}" | sha256sum --check --strict - >/dev/null 2>&1; then
+            curl -fsSL --retry 3 -o "$SEED" "$SPUR3_SEED_URL"
+            echo "${SPUR3_SEED_SHA256}  ${SEED}" | sha256sum --check --strict -
           fi
-          spur3 fmt --check packages/spur-*/src/*.spur examples/csv_to_sqlite/src/*.spur
+          chmod +x "$SEED"
+          SPUR_DIR="${{ runner.temp }}/spur"
+          rm -rf "$SPUR_DIR"
+          git clone --depth 1 https://github.com/Spur-lang/spur.git "$SPUR_DIR"
+          mkdir -p "$SPUR_DIR/bin" "$SPUR_DIR/lib"
+          cp "$SEED" "$SPUR_DIR/bin/spur3"
+          chmod +x "$SPUR_DIR/bin/spur3"
+          ffi_dir="$SPUR_DIR/runtime/stdlib_ffi"
+          ffi_key="$({
+            cat "$ffi_dir/Cargo.toml" "$ffi_dir/Cargo.lock"
+            find "$ffi_dir/src" -type f -name '*.rs' | LC_ALL=C sort | xargs cat
+          } | sha256sum | awk '{print $1}')"
+          echo "stdlib_ffi_key=${ffi_key}" >> "$GITHUB_OUTPUT"
+      - name: Cache hosted stdlib FFI archive (for spur-tls-pq and spur-audio)
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/spur-stdlib-ffi-cache
+          key: spur-stdlib-ffi-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_VERSION }}-${{ steps.toolchain.outputs.stdlib_ffi_key }}
+      - name: Ensure libspur_stdlib_ffi.a is available
+        run: |
+          set -euo pipefail
+          SPUR_DIR="${{ runner.temp }}/spur"
+          CACHED="${{ runner.temp }}/spur-stdlib-ffi-cache/libspur_stdlib_ffi.a"
+          if [[ ! -f "$CACHED" ]]; then
+            rustup toolchain install "$RUST_VERSION" --profile minimal
+            rustup default "$RUST_VERSION"
+            built="$(bash "$SPUR_DIR/runtime/stdlib_ffi/build_archive.sh")"
+            mkdir -p "$(dirname "$CACHED")"
+            cp "$built" "$CACHED"
+          fi
+          cp "$CACHED" "$SPUR_DIR/lib/libspur_stdlib_ffi.a"
+      - name: Download spur-sqlite FFI staticlib
+        uses: actions/download-artifact@v8
+        with:
+          name: spur-sqlite-ffi-linux-x86_64
+          path: ${{ runner.temp }}/sqlite-ffi
+      - name: Format, check, and run native tests for all 10 official packages
+        run: |
+          set -euo pipefail
+          REPO_DIR="$GITHUB_WORKSPACE"
+          SPUR_DIR="${{ runner.temp }}/spur"
+          SPUR3="$SPUR_DIR/bin/spur3"
+          STD="--stdlib=$SPUR_DIR/stdlib"
+          export SPUR_RUNTIME="$SPUR_DIR/runtime"
+          SQ_ARCHIVE="${{ runner.temp }}/sqlite-ffi/libspur_sqlite_ffi.a"
+          test -f "$SQ_ARCHIVE"
+
+          cd "$SPUR_DIR"
+          "$SPUR3" fmt --check "$REPO_DIR"/packages/spur-*/src/*.spur "$REPO_DIR"/examples/csv_to_sqlite/src/*.spur
+
           for pkg in spur-csv spur-toml spur-compress spur-http2 spur-ws spur-dns spur-tls-pq spur-audio; do
-            spur3 check "packages/$pkg/src"/*.spur
-            spur3 test --native "packages/$pkg/src"/*.spur
+            echo "::group::check & test $pkg"
+            "$SPUR3" check --no-hints "$STD" "$REPO_DIR/packages/$pkg/src"/*.spur
+            "$SPUR3" test --native "$STD" "$REPO_DIR/packages/$pkg/src"/*.spur
+            echo "::endgroup::"
           done
+
+          echo "::group::check & test spur-archive"
           compress_lib=(
-            packages/spur-compress/src/crc32.spur
-            packages/spur-compress/src/deflate_tables.spur
-            packages/spur-compress/src/deflate.spur
-            packages/spur-compress/src/deflate_decode.spur
-            packages/spur-compress/src/gzip.spur
-            packages/spur-compress/src/zlib.spur
-            packages/spur-compress/src/lz4.spur
+            "$REPO_DIR/packages/spur-compress/src/crc32.spur"
+            "$REPO_DIR/packages/spur-compress/src/deflate_tables.spur"
+            "$REPO_DIR/packages/spur-compress/src/deflate.spur"
+            "$REPO_DIR/packages/spur-compress/src/deflate_decode.spur"
+            "$REPO_DIR/packages/spur-compress/src/gzip.spur"
+            "$REPO_DIR/packages/spur-compress/src/zlib.spur"
+            "$REPO_DIR/packages/spur-compress/src/lz4.spur"
           )
-          spur3 check "${compress_lib[@]}" packages/spur-archive/src/*.spur
-          spur3 test --native "${compress_lib[@]}" packages/spur-archive/src/*.spur
-          archive="$(bash packages/spur-sqlite/ffi/build_archive.sh)"
-          spur3 check packages/spur-sqlite/src/*.spur
-          spur3 build --link "$archive" --entry spur::sqlite::runAllSqliteTests -o /tmp/spur_sqlite_tests packages/spur-sqlite/src/*.spur
-          /tmp/spur_sqlite_tests
+          "$SPUR3" check --no-hints "$STD" "${compress_lib[@]}" "$REPO_DIR/packages/spur-archive/src"/*.spur
+          "$SPUR3" test --native "$STD" "${compress_lib[@]}" "$REPO_DIR/packages/spur-archive/src"/*.spur
+          echo "::endgroup::"
+
+          echo "::group::check & test spur-sqlite (linking libspur_sqlite_ffi.a)"
+          "$SPUR3" check --no-hints "$STD" "$REPO_DIR/packages/spur-sqlite/src"/*.spur
+          "$SPUR3" build "$STD" --link "$SQ_ARCHIVE" --entry spur::sqlite::runAllSqliteTests -o "$RUNNER_TEMP/spur_sqlite_tests" "$REPO_DIR/packages/spur-sqlite/src"/*.spur
+          "$RUNNER_TEMP/spur_sqlite_tests"
+          echo "::endgroup::"
