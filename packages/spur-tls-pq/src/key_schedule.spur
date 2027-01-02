@@ -1,4 +1,4 @@
-namespace spur.tls_pq
+namespace spur::tls_pq
   -- Specification for RFC 8446 Section 7.1 HKDF-Expand-Label derivation.
   record HkdfLabelRequest
     label: String

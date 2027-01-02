@@ -1,4 +1,4 @@
-namespace spur.audio
+namespace spur::audio
   test "sineOsc cardinal points, symmetry and phase wrapping" effects none
   do
     assertEq(sineOsc(0), 0)

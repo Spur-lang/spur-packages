@@ -1,4 +1,4 @@
-namespace spur.tls_pq
+namespace spur::tls_pq
   private function expectKeypair(algorithm: stdlib::crypto::SigAlg) returns stdlib::crypto::SigKeypair effects [alloc]
   do
     return match stdlib::crypto::sigKeygen(algorithm)

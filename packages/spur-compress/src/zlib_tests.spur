@@ -1,4 +1,4 @@
-namespace spur.compress.zlib_tests
+namespace spur::compress::zlib_tests
   use spur::compress
 
   private function stringToBytes(text: String) returns Bytes effects [alloc]

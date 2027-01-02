@@ -1,4 +1,4 @@
-namespace spur.compress
+namespace spur::compress
   private function repeatStringBytes(pattern: String, count: Int) returns Bytes effects [alloc]
   do
     var output = bytesNew()

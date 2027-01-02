@@ -1,4 +1,4 @@
-namespace spur.audio.wav
+namespace spur::audio::wav
   use spur::audio
 
   -- Pure-SPUR audio sample format conversions, Q15 clip rendering, and RIFF/WAVE codec.

@@ -1,4 +1,4 @@
-namespace spur.toml
+namespace spur::toml
   choice TomlKind
     TomlString
     TomlInteger

@@ -1,4 +1,4 @@
-namespace spur.csv
+namespace spur::csv
   -- RFC 4180 CSV parser and writer options.
   record CsvOptions
     delimiter: UInt8

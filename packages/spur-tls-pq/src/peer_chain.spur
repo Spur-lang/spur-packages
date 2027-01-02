@@ -1,4 +1,4 @@
-namespace spur.tls_pq
+namespace spur::tls_pq
   -- Signature algorithms carried in peer certificates, distinguishing post-quantum from classical.
   choice PeerSignatureAlgorithm
     MlDsa65

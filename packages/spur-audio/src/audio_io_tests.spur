@@ -1,4 +1,4 @@
-namespace spur.audio.audio_io_tests
+namespace spur::audio::audio_io_tests
   use spur::audio::wav
 
   use spur::audio::output

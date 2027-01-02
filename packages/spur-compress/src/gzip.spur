@@ -1,4 +1,4 @@
-namespace spur.compress
+namespace spur::compress
   private function gzipSkipZeroTerminated(data: Bytes, startOffset: Int) returns Result<Int, CompressError>
   do
     let total = bytesLength(data)

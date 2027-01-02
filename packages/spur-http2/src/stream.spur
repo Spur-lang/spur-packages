@@ -1,4 +1,4 @@
-namespace spur.http2
+namespace spur::http2
   -- RFC 9113 Section 5.1 HTTP/2 stream lifecycle states.
   choice StreamState
     Idle

@@ -1,7 +1,10 @@
-namespace spur.sqlite
+namespace spur::sqlite
   private function sqlOpen(path: String, flags: Int64) returns Result<Connection, SqlError> effects [ffi]
   do
-    match spur_sqlite_open(asStrSlice(path), flags)
+    let opened = unsafe do
+      spur_sqlite_open(asStrSlice(path), flags)
+    end
+    match opened
       case Ok(h)
         return Ok(Connection(handle: h))
       case Err(code)
@@ -27,22 +30,35 @@ namespace spur.sqlite
   function close(take conn: Connection) returns Result<Unit, SqlError> effects [ffi]
   do
     let Connection(handle: h) = take conn
-    return sqlUnit(spur_sqlite_close(h))
+    let code = unsafe do
+      spur_sqlite_close(h)
+    end
+    return sqlUnit(code)
   end
 
   private function sqlPush(p: Int64, v: SqlValue) returns Int32 effects [ffi]
   do
     match v
       case SqlValue::Null
-        return spur_sqlite_params_push_null(p)
+        return unsafe do
+          spur_sqlite_params_push_null(p)
+        end
       case SqlValue::Int(x)
-        return spur_sqlite_params_push_int(p, x)
+        return unsafe do
+          spur_sqlite_params_push_int(p, x)
+        end
       case SqlValue::Float(x)
-        return spur_sqlite_params_push_float(p, x)
+        return unsafe do
+          spur_sqlite_params_push_float(p, x)
+        end
       case SqlValue::Text(x)
-        return spur_sqlite_params_push_text(p, asStrSlice(x))
+        return unsafe do
+          spur_sqlite_params_push_text(p, asStrSlice(x))
+        end
       case SqlValue::Blob(x)
-        return spur_sqlite_params_push_blob(p, asSlice(x))
+        return unsafe do
+          spur_sqlite_params_push_blob(p, asSlice(x))
+        end
     end
   end
 
@@ -81,16 +97,25 @@ namespace spur.sqlite
 
   private function sqlCell(cell: SqlCellRef) returns Result<SqlValue, SqlError> effects [alloc, ffi]
   do
-    let kind = try sqlInt(spur_sqlite_cell_kind(cell.resultHandle, cell.row, cell.col))
+    let rawKind = unsafe do
+      spur_sqlite_cell_kind(cell.resultHandle, cell.row, cell.col)
+    end
+    let kind = try sqlInt(rawKind)
     if kind == 0
       return Ok(SqlValue::Null)
     end
     if kind == 1
-      let v = try sqlInt(spur_sqlite_cell_int(cell.resultHandle, cell.row, cell.col))
+      let rawInt = unsafe do
+        spur_sqlite_cell_int(cell.resultHandle, cell.row, cell.col)
+      end
+      let v = try sqlInt(rawInt)
       return Ok(SqlValue::Int(value: v))
     end
     if kind == 2
-      match spur_sqlite_cell_float(cell.resultHandle, cell.row, cell.col)
+      let rawFloat = unsafe do
+        spur_sqlite_cell_float(cell.resultHandle, cell.row, cell.col)
+      end
+      match rawFloat
         case Ok(f)
           return Ok(SqlValue::Float(value: f))
         case Err(code)
@@ -98,14 +123,20 @@ namespace spur.sqlite
       end
     end
     if kind == 3
-      match spur_sqlite_cell_text(cell.resultHandle, cell.row, cell.col)
+      let rawText = unsafe do
+        spur_sqlite_cell_text(cell.resultHandle, cell.row, cell.col)
+      end
+      match rawText
         case Ok(bufHandle)
           return Ok(SqlValue::Text(value: decodeSqliteBufString(bufHandle)))
         case Err(code)
           return Err(sqlError(code))
       end
     end
-    match spur_sqlite_cell_blob(cell.resultHandle, cell.row, cell.col)
+    let rawBlob = unsafe do
+      spur_sqlite_cell_blob(cell.resultHandle, cell.row, cell.col)
+    end
+    match rawBlob
       case Ok(bufHandle)
         return Ok(SqlValue::Blob(value: decodeSqliteBufList(bufHandle)))
       case Err(code)
@@ -125,12 +156,23 @@ namespace spur.sqlite
 
   private function sqlTable(resultHandle: Int64) returns Result<SqlTable, SqlError> effects [alloc, ffi]
   do
-    defer spur_sqlite_result_free(resultHandle)
-    let cols = try sqlInt(spur_sqlite_col_count(resultHandle))
-    let rows = try sqlInt(spur_sqlite_row_count(resultHandle))
+    defer unsafe do
+      let _ = spur_sqlite_result_free(resultHandle)
+    end
+    let rawCols = unsafe do
+      spur_sqlite_col_count(resultHandle)
+    end
+    let cols = try sqlInt(rawCols)
+    let rawRows = unsafe do
+      spur_sqlite_row_count(resultHandle)
+    end
+    let rows = try sqlInt(rawRows)
     var columns: List<String> = listNew()
     for c in 0..cols
-      match spur_sqlite_col_name(resultHandle, c)
+      let rawColName = unsafe do
+        spur_sqlite_col_name(resultHandle, c)
+      end
+      match rawColName
         case Ok(bufHandle)
           listPush(edit columns, decodeSqliteBufString(bufHandle))
         case Err(code)
@@ -147,25 +189,45 @@ namespace spur.sqlite
 
   private function sqlExecOn(request: SqlRequest) returns Result<Int64, SqlError> effects [ffi]
   do
-    let p = spur_sqlite_params_new()
-    defer spur_sqlite_params_free(p)
+    let p = unsafe do
+      spur_sqlite_params_new()
+    end
+    defer unsafe do
+      let _ = spur_sqlite_params_free(p)
+    end
     try sqlFillParams(p, request.params)
     if request.viaTransaction
-      return sqlInt(spur_sqlite_tx_exec(request.handle, asStrSlice(request.sql), p))
+      let rawTxExec = unsafe do
+        spur_sqlite_tx_exec(request.handle, asStrSlice(request.sql), p)
+      end
+      return sqlInt(rawTxExec)
     end
-    return sqlInt(spur_sqlite_exec(request.handle, asStrSlice(request.sql), p))
+    let rawExec = unsafe do
+      spur_sqlite_exec(request.handle, asStrSlice(request.sql), p)
+    end
+    return sqlInt(rawExec)
   end
 
   private function sqlQueryOn(request: SqlRequest) returns Result<SqlTable, SqlError> effects [alloc, ffi]
   do
-    let p = spur_sqlite_params_new()
-    defer spur_sqlite_params_free(p)
+    let p = unsafe do
+      spur_sqlite_params_new()
+    end
+    defer unsafe do
+      let _ = spur_sqlite_params_free(p)
+    end
     try sqlFillParams(p, request.params)
     if request.viaTransaction
-      let resultHandle = try sqlInt(spur_sqlite_tx_query(request.handle, asStrSlice(request.sql), p))
+      let rawTxQuery = unsafe do
+        spur_sqlite_tx_query(request.handle, asStrSlice(request.sql), p)
+      end
+      let resultHandle = try sqlInt(rawTxQuery)
       return sqlTable(resultHandle)
     end
-    let resultHandle = try sqlInt(spur_sqlite_query(request.handle, asStrSlice(request.sql), p))
+    let rawQuery = unsafe do
+      spur_sqlite_query(request.handle, asStrSlice(request.sql), p)
+    end
+    let resultHandle = try sqlInt(rawQuery)
     return sqlTable(resultHandle)
   end
 
@@ -176,7 +238,10 @@ namespace spur.sqlite
 
   function execSimple(edit conn: Connection, sql: String) returns Result<Int64, SqlError> effects [ffi]
   do
-    return sqlInt(spur_sqlite_exec(conn.handle, asStrSlice(sql), 0))
+    let rawExec = unsafe do
+      spur_sqlite_exec(conn.handle, asStrSlice(sql), 0)
+    end
+    return sqlInt(rawExec)
   end
 
   function query(edit conn: Connection, sql: String, params: List<SqlValue>) returns Result<SqlTable, SqlError>
@@ -187,12 +252,18 @@ namespace spur.sqlite
 
   function lastInsertRowId(edit conn: Connection) returns Result<Int64, SqlError> effects [ffi]
   do
-    return sqlInt(spur_sqlite_last_insert_rowid(conn.handle))
+    let rawRowId = unsafe do
+      spur_sqlite_last_insert_rowid(conn.handle)
+    end
+    return sqlInt(rawRowId)
   end
 
   function lastErrorMessage(edit conn: Connection) returns String effects [alloc, ffi]
   do
-    match spur_sqlite_last_error(conn.handle)
+    let rawError = unsafe do
+      spur_sqlite_last_error(conn.handle)
+    end
+    match rawError
       case Ok(bufHandle)
         return decodeSqliteBufString(bufHandle)
       case Err(_)
@@ -202,6 +273,8 @@ namespace spur.sqlite
 
   function openCount() returns Int64 effects [ffi]
   do
-    return spur_sqlite_open_count()
+    return unsafe do
+      spur_sqlite_open_count()
+    end
   end
 end

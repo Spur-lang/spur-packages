@@ -1,4 +1,4 @@
-namespace examples.csv_to_sqlite
+namespace examples::csv_to_sqlite
   private function expectConn(take r: Result<spur::sqlite::Connection, spur::sqlite::SqlError>) returns spur::sqlite::Connection
   do
     match r

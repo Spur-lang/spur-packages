@@ -1,4 +1,4 @@
-namespace spur.tls_pq
+namespace spur::tls_pq
   test "spur.tls_pq RFC 8446 record framing and inner plaintext padding codec" effects [alloc]
   do
     let wireRecord = TlsRecord(

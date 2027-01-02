@@ -1,4 +1,4 @@
-namespace spur.audio.output
+namespace spur::audio::output
   use spur::audio::wav
 
   use stdlib::platform::dynlib

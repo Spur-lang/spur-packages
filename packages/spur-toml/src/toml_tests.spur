@@ -1,4 +1,4 @@
-namespace spur.toml
+namespace spur::toml
   private function sampleSpurManifest() returns String effects [alloc]
   do
     return "# SPUR package manifest\n" + "[package]\n" + "name = \"spur-http\"\n" + "version = \"0.4.2\"\n" + "edition = 2026\n" + "publish = true\n" + "ratio = 0.75\n\n" + "[dependencies]\n" + "path = { version = \"0.1.0\", path = \"../path\" }\n\n" + "[dependencies.compress]\n" + "version = \"0.2.0\"\n" + "features = [\"gzip\", \"lz4\",]\n\n" + "[[bin]]\n" + "name = \"spur-pkg\"\n" + "entry = \"src/main.spur\"\n\n" + "[[bin]]\n" + "name = \"spur-doc\"\n" + "entry = \"src/doc.spur\"\n"

@@ -1,4 +1,4 @@
-namespace spur.http2
+namespace spur::http2
   -- A single HTTP/2 header name/value pair.
   record HeaderField
     name: String

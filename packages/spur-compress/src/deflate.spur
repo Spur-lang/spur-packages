@@ -1,4 +1,4 @@
-namespace spur.compress
+namespace spur::compress
   private record DeflateMatch
     length: Int
     distance: Int

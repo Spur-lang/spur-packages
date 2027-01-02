@@ -1,4 +1,4 @@
-namespace spur.http2
+namespace spur::http2
   -- Prefix bit width and high-bit tag mask for RFC 7541 Section 5.1 integer encoding.
   record PrefixFormat
     prefixBits: Int

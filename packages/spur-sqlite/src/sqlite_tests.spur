@@ -1,4 +1,4 @@
-namespace spur.sqlite
+namespace spur::sqlite
   private function sqlTestConn(take r: Result<Connection, SqlError>) returns Connection
   do
     match r

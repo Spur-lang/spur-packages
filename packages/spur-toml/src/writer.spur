@@ -1,4 +1,4 @@
-namespace spur.toml
+namespace spur::toml
   private function hexDigitByte(nibble: Int) returns UInt8
   do
     if nibble < 10

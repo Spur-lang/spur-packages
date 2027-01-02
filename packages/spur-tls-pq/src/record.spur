@@ -1,4 +1,4 @@
-namespace spur.tls_pq
+namespace spur::tls_pq
   -- RFC 8446 Section 5.1 TLS record content types.
   choice TlsContentType
     ChangeCipherSwitch

@@ -1,4 +1,4 @@
-namespace spur.tls_pq
+namespace spur::tls_pq
   private function sha256RoundConstants() returns List<UInt32> effects [alloc]
   do
     var table: List<UInt32> = listNew()

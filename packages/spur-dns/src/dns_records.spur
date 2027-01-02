@@ -1,4 +1,4 @@
-namespace spur.dns
+namespace spur::dns
   -- Errors returned by RFC 1035 DNS wire encoding and decoding.
   choice DnsError
     TruncatedPacket

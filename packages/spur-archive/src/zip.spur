@@ -1,4 +1,4 @@
-namespace spur.archive
+namespace spur::archive
   use spur::compress
 
   record ZipEntry

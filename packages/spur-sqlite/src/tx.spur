@@ -1,7 +1,10 @@
-namespace spur.sqlite
+namespace spur::sqlite
   private function sqlBegin(conn: Int64, immediate: Int64) returns Result<Transaction, SqlError> effects [ffi]
   do
-    match spur_sqlite_tx_begin(conn, immediate)
+    let begun = unsafe do
+      spur_sqlite_tx_begin(conn, immediate)
+    end
+    match begun
       case Ok(h)
         return Ok(Transaction(handle: h))
       case Err(code)
@@ -33,12 +36,18 @@ namespace spur.sqlite
   function commit(take tx: Transaction) returns Result<Unit, SqlError> effects [ffi]
   do
     let Transaction(handle: h) = take tx
-    return sqlUnit(spur_sqlite_tx_commit(h))
+    let code = unsafe do
+      spur_sqlite_tx_commit(h)
+    end
+    return sqlUnit(code)
   end
 
   function rollback(take tx: Transaction) returns Result<Unit, SqlError> effects [ffi]
   do
     let Transaction(handle: h) = take tx
-    return sqlUnit(spur_sqlite_tx_rollback(h))
+    let code = unsafe do
+      spur_sqlite_tx_rollback(h)
+    end
+    return sqlUnit(code)
   end
 end

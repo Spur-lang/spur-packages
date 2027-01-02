@@ -1,4 +1,4 @@
-namespace spur.tls_pq
+namespace spur::tls_pq
   -- SPUR post-quantum TLS policy: HybridStrict is the default and blocks classical-only servers.
   choice TlsPolicy
     HybridStrict

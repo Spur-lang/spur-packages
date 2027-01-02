@@ -1,4 +1,4 @@
-namespace spur.http2
+namespace spur::http2
   -- RFC 9113 Section 6 HTTP/2 frame types.
   choice FrameType
     Data

@@ -1,4 +1,4 @@
-namespace spur.archive
+namespace spur::archive
   use spur::compress
 
   private function sampleTarEntries() returns List<TarEntry> effects [alloc]

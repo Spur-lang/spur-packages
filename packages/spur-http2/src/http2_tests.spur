@@ -1,4 +1,4 @@
-namespace spur.http2
+namespace spur::http2
   private function expectHex(text: String) returns Bytes effects [alloc]
   do
     return match stdlib::encoding::hexDecode(text)

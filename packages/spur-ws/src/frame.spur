@@ -1,4 +1,4 @@
-namespace spur.ws
+namespace spur::ws
   -- RFC 6455 WebSocket frame opcodes.
   choice WebSocketOpcode
     Continuation

@@ -1,4 +1,4 @@
-namespace spur.compress
+namespace spur::compress
   -- Pure-SPUR RFC 1950 zlib framing and Adler-32 checksum.
 
   private function zlibReadU32Be(data: Bytes, offset: Int) returns UInt32

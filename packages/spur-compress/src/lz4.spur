@@ -1,4 +1,4 @@
-namespace spur.compress
+namespace spur::compress
   private function lz4Xxh32Round(state: UInt32, lane: UInt32) returns UInt32
   do
     let mixed = wrappingAdd(state, wrappingMul(lane, 2246822519))

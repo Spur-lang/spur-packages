@@ -1,4 +1,4 @@
-namespace spur.ws
+namespace spur::ws
   -- Parameters for building an RFC 6455 HTTP/1.1 WebSocket upgrade request.
   record HandshakeRequest
     host: String

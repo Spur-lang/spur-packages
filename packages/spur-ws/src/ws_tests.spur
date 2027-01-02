@@ -1,4 +1,4 @@
-namespace spur.ws
+namespace spur::ws
   private function expectEncoded(frame: WebSocketFrame) returns Bytes effects [alloc]
   do
     return match encodeFrame(frame)

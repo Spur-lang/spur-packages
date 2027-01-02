@@ -1,4 +1,4 @@
-namespace spur.csv
+namespace spur::csv
   test "spur.csv.parse handles quotes, doubled quotes, commas, and embedded newlines" effects [alloc]
   do
     let input = "name,note,score\r\n\"Ada, Lovelace\",\"says \"\"hi\"\"\nline2\",100\r\nBob,,\r\n"

@@ -1,4 +1,4 @@
-namespace spur.audio
+namespace spur::audio
   use stdlib::bytes
 
   use stdlib::math

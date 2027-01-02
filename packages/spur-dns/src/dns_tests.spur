@@ -1,4 +1,4 @@
-namespace spur.dns
+namespace spur::dns
   test "spur.dns query packet build and decode round-trip" effects [alloc]
   do
     let query = DnsQuery(
